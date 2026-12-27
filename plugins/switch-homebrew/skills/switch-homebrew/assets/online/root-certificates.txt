@@ -1,0 +1,5 @@
+Root certificates (gen/roots.h)
+
+The game carries the public root certificates of common certificate authorities, unchanged, so that it can check the
+identity of its server. They come from the Mozilla CA certificate list, which is under the Mozilla Public License 2.0:
+https://www.mozilla.org/MPL/2.0/   Source: https://wiki.mozilla.org/CA/Included_Certificates

@@ -1,0 +1,15 @@
+{
+  "name": "hungdohuy-plugins",
+  "description": "Plugins and skills for Claude",
+  "owner": {
+    "name": "hungdohuy"
+  },
+  "plugins": [
+    {
+      "name": "switch-homebrew",
+      "source": "./plugins/switch-homebrew",
+      "description": "Build, port, test and package games for Nintendo Switch homebrew: a starter game, a compiler downloader, an emulator for checks, an .nsp maker, and a guide to the known faults.",
+      "category": "development"
+    }
+  ]
+}
