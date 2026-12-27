@@ -1,10 +1,11 @@
 {
   "name": "switch-homebrew",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Build, port, test and package games for Nintendo Switch homebrew: a starter game, a compiler downloader, an emulator for checks, an .nsp maker, and a guide to the known faults.",
   "author": {
     "name": "hungdohuy"
   },
+  "license": "MIT",
   "repository": "https://github.com/hungdohuy/claude-plugins",
   "keywords": [
     "nintendo-switch",

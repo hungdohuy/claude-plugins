@@ -23,3 +23,8 @@ To get a newer version later: `/plugin marketplace update hungdohuy-plugins`, th
 4. Check it with `claude plugin validate .`
 
 Raise the `version` in `plugin.json` with every change, so installed copies are updated.
+
+## License
+
+[MIT](LICENSE). One exception: the public root certificates in `switch-homebrew` (`assets/online/roots.h`) come from Mozilla's list and stay under the
+[Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/).
