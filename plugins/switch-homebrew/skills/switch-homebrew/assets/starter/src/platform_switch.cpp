@@ -179,11 +179,23 @@ static void shake(float dt) {
     }
 }
 static void stick(float x, float y, float& ox, float& oy) { x /= 32767.f; y /= 32767.f; float m = sqrtf(x * x + y * y), k = m < .12f ? 0 : (std::min(m, 1.f) - .12f) / .88f / m; ox = x * k; oy = y * k; } // round dead zone
+static void tint(Pad& P, HidNpadIdType id) { // the colours of this very controller. A single Joy-Con may have it in either place, and 0 means not known
+    HidNpadControllerColor a = {}, b = {}, c = {}; if (R_FAILED(hidGetNpadControllerColorSplit(id, &a, &b))) a = b = {}; if (R_FAILED(hidGetNpadControllerColorSingle(id, &c))) c = {};
+    auto rgb = [](u32 c) { return c & 0xFFFFFF ? (c & 255) << 16 | (c & 0xFF00) | (c >> 16 & 255) : NO_TINT; }; u32 one = rgb(c.main); P.tint[0] = P.kind == PK_PRO ? one : rgb(a.main); P.tint[1] = P.kind == PK_PRO ? one : rgb(b.main);
+    if (P.kind == PK_LEFT && P.tint[0] == NO_TINT) P.tint[0] = one; if (P.kind == PK_RIGHT && P.tint[1] == NO_TINT) P.tint[1] = one;
+}
+static void buttons(Pad& P, int n, u64 d, u64 h, u32 s) { // which controller it is, and its buttons by their place
+    static const u64 TWO[BUTTONS] = {HidNpadButton_A, HidNpadButton_B, HidNpadButton_X, HidNpadButton_Y, HidNpadButton_L, HidNpadButton_R, HidNpadButton_ZL, HidNpadButton_ZR, HidNpadButton_Up, HidNpadButton_Right, HidNpadButton_Down, HidNpadButton_Left, HidNpadButton_StickL, HidNpadButton_StickR};
+    static const u64 ONE[2][9] = {{HidNpadButton_LeftSL, HidNpadButton_LeftSR, HidNpadButton_Right, HidNpadButton_Down, HidNpadButton_Left, HidNpadButton_Up, HidNpadButton_StickL, HidNpadButton_L, HidNpadButton_ZL}, {HidNpadButton_RightSL, HidNpadButton_RightSR, HidNpadButton_Y, HidNpadButton_X, HidNpadButton_A, HidNpadButton_B, HidNpadButton_StickR, HidNpadButton_R, HidNpadButton_ZR}};
+    const bool R = s & HidNpadStyleTag_NpadJoyRight; P.kind = P.in.single ? R ? PK_RIGHT : PK_LEFT : s & HidNpadStyleTag_NpadHandheld ? PK_HAND : s & HidNpadStyleTag_NpadJoyDual ? PK_DUAL : PK_PRO;
+    const u64* K = P.in.single ? ONE[R] : TWO; for (int b = 0; b < (P.in.single ? 9 : BUTTONS); b++) { P.hold |= (h & K[b] ? 1u : 0u) << b; P.down |= (d & K[b] ? 1u : 0u) << b; }
+    static int seen[PADS] = {}, age[PADS] = {}; if (seen[n] != P.kind + 1 || ++age[n] % 60 == 0) { seen[n] = P.kind + 1; tint(P, n ? (HidNpadIdType)(HidNpadIdType_No1 + n - 1) : HidNpadIdType_Handheld); } // again every second: another controller of the same kind may take the place
+}
 static void poll(int n) {
-    PadState& pad = dev[n]; padUpdate(&pad); Pad& P = pads[n]; P.on = padIsConnected(&pad); Input& i = P.in; i = {}; if (!P.on) return;
+    PadState& pad = dev[n]; padUpdate(&pad); Pad& P = pads[n]; P.on = padIsConnected(&pad); Input& i = P.in; i = {}; P.hold = P.down = 0; if (!P.on) return;
     const u64 d = padGetButtonsDown(&pad), h = padGetButtons(&pad); const u32 s = padGetStyleSet(&pad); const HidAnalogStickState l = padGetStickPos(&pad, 0), r = padGetStickPos(&pad, 1);
     const bool L = s & HidNpadStyleTag_NpadJoyLeft, R = s & HidNpadStyleTag_NpadJoyRight; i.plus = d & HidNpadButton_Plus; i.minus = d & HidNpadButton_Minus;
-    i.single = (L || R) && !(s & (HidNpadStyleTag_NpadJoyDual | HidNpadStyleTag_NpadFullKey | HidNpadStyleTag_NpadHandheld));
+    i.single = (L || R) && !(s & (HidNpadStyleTag_NpadJoyDual | HidNpadStyleTag_NpadFullKey | HidNpadStyleTag_NpadHandheld)); buttons(P, n, d, h, s);
     if (!i.single) {
         stick(l.x, l.y, i.x, i.y); stick(r.x, r.y, i.rx, i.ry); i.a = d & HidNpadButton_A; i.b = d & HidNpadButton_B; i.X = d & HidNpadButton_X; i.Y = d & HidNpadButton_Y; i.l = d & HidNpadButton_L; i.r = d & HidNpadButton_R;
         i.aHeld = h & HidNpadButton_A; i.bHeld = h & HidNpadButton_B; i.zl = h & HidNpadButton_ZL; i.zr = h & HidNpadButton_ZR;

@@ -12,7 +12,14 @@ struct Input {
     bool aHeld = 0, bHeld = 0, zl = 0, zr = 0;                       // held (a single Joy-Con gives zl and zr with SL and SR)
     bool single = false;                                             // one Joy-Con on its side: it has only one stick and no l or r
 };
-struct Pad { bool on = false; Input in; };
+enum PadKind { PK_HAND /* on the console */, PK_DUAL /* Joy-Con pair */, PK_PRO, PK_LEFT, PK_RIGHT /* one Joy-Con on its side */ };
+const int BUTTONS = 14; const uint32_t NO_TINT = ~0u;
+struct Pad {
+    bool on = false; int kind = PK_PRO;
+    uint32_t hold = 0, down = 0; // every button by its place, for games whose buttons can be changed (assets/controls). Two hands: A B X Y L R ZL ZR, d-pad up right down left, stick clicks. One Joy-Con: SL SR, top right bottom left, stick click, L or R, ZL or ZR
+    uint32_t tint[2] = {NO_TINT, NO_TINT}; // colours of the left and right part, 0xRRGGBB
+    Input in;
+};
 struct Screen { int w = 1280, h = 720, y0 = 0; }; // draw into (0, y0, w, h); y0 is not 0 in handheld mode, see platform_switch.cpp
 
 extern Pad pads[PADS];

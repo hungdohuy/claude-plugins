@@ -1,6 +1,6 @@
 # Making the game
 
-Contents: Memory · Graphics · Split screen · Controllers · Sound · Online play · Porting a web game · Tile · Checks that paid off
+Contents: Memory · Graphics · Split screen · Controllers · Buttons the player can change · Sound · Online play · Porting a web game · Tile · Checks that paid off
 
 ## Memory
 The empty starter already uses about 100 MB at 720p and 126 MB at 1080p, nearly all of it the graphics driver and its buffers. From the album that leaves about 100 MB for the game. What helped: textures made with `glTexStorage2D` and
@@ -22,6 +22,25 @@ A controller that goes to sleep must pause that player, not steer into a wall.
 ## Controllers
 The starter covers handheld, two Joy-Con, Pro Controller and one Joy-Con on its side for eight wireless players. The console reports a sideways Joy-Con as if it were upright; `poll()` turns it. One Joy-Con has a single stick and
 SL/SR in place of ZL/ZR, so every action needs a place there too. `hidLaShowControllerSupport` opens the system's pairing screen, `swkbd` the keyboard.
+
+## Buttons the player can change
+`assets/controls/` has the table of buttons, saving, "press the new button", labels, and a drawing of the controller with a line from every button to what it does. The starter fills `Pad::kind`, `hold`, `down` and `tint` (the
+controller's real colours) for it. Setting it up:
+1. Copy `controls.h` and `controls.cpp` into `src/`. Define `ACTIONS` (name, standard buttons for two hands, standard buttons for one sideways Joy-Con) and `ACTION_COUNT`, and a `Pen` that draws with the game's own lines, boxes and text. `test.cpp` shows both.
+2. Keep one `Keys` per player. In play, ask `keys[i].held(pad, FIRE)` or `pressed(...)` in place of `in.zr` and the like. Leave menus on `in.a`, `in.b`.
+3. Settings page: a list of actions beside `padPicture(...)`. A on an action starts an `Asking`; call its `step()` from the next frame on, and ignore the menu buttons while it waits, since the answer may well be A or B.
+4. Write `keys[i].save(i)` into the save file, and give each of its lines to `readKeys`.
+
+What turned out to matter:
+- **Stay fixed:** the sticks, + and - for pause, and the menu buttons. Then nobody can lock themselves out, and + can call off a change. Offer "standard buttons" too.
+- **One table per player and per way of holding**, not per controller model: Joy-Con pair, Pro and handheld share one, each sideways Joy-Con has its own. When a player leaves and the others move up, their tables move with them.
+- **Swap, never lose.** The action moves to the new button; the action that was there takes the old button only if it has no other. So every action always has a button.
+- **Only the chosen player's own controller answers** "press the new button". Give up after some seconds, or when it disconnects.
+- **Every label on the screen comes from the table** (`keyCap`), also in flight and on the pause screen. A fixed "press ZR" is wrong after the first change.
+- **Letters mislead on a sideways Joy-Con:** the menus' A is the right-hand button, but X is printed on it. Show the place (four dots, one filled), as `keyCap` does.
+- **One drawing for everything held with two hands**, shaped like the Pro Controller, was liked better than a separate one for each kind. A single Joy-Con needs its own, because it has SL, SR and one stick.
+- Light up the buttons being held: it explains the page without words and shows at once if a button is read wrongly.
+- Pictures of all five kinds on the PC, and `KEYS=1` with the emulator, which presses every button on each kind. Neither the page nor the colours have been seen on a real console yet.
 
 ## Sound
 48 kHz stereo in blocks of 512 from a thread of its own. Share data with the game only through a lock or atomics, and never wait in there. Make sounds in advance; computing `sinf` for every sample of several voices is slow.

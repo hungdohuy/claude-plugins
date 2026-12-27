@@ -12,6 +12,7 @@ What it cannot find: speed, pictures, faults of the graphics chip itself (for on
     DOCK=1              on a television, 1920x1080                    PRESS=4    four controllers join and play
     SHADERS=folder      writes every compiled shader                  CRASH=1    a crash in frame 2, to see the game's crash report
     GPUDEAD=3           the chip refuses work from frame 3            MEM=1      names whoever asks for much memory
+    KEYS=1              five kinds of controller press every button one after the other (40 frames), checks what the starter's poll() puts into pads
     STACK=0x100000      size of the main stack     LIM=50             seconds before it gives up
 
 Lines with | are what the game writes to its log on the SD card. Good: it ends with "END exit", "gl errors 0", and "missing" lists nothing you use.
@@ -28,7 +29,7 @@ END = B + max(s['p_vaddr'] + s['p_memsz'] for s in e.iter_segments() if s['p_typ
 sym = {}; tab = []
 for s in e.get_section_by_name('.symtab').iter_symbols():
     if s['st_info']['type'] in ('STT_FUNC', 'STT_NOTYPE') and s['st_shndx'] != 'SHN_UNDEF' and not s.name.startswith('$'): sym.setdefault(s.name, s['st_value']); tab.append((s['st_value'], s.name, s['st_size']))
-    elif s['st_info']['type'] == 'STT_OBJECT': sym.setdefault(s.name, s['st_value'])
+    elif s['st_info']['type'] == 'STT_OBJECT': sym.setdefault(s.name, s['st_value']); PADSIZE = s['st_size'] if s.name == 'pads' else globals().get('PADSIZE', 0)
 tab.sort(); keys = [t[0] for t in tab]
 def where(a):
     if not B <= a < END: return hex(a)
@@ -104,19 +105,34 @@ def _():
             state['back'] = mu.reg_read(UC_ARM64_REG_X30); state['songs'] = state.get('songs', 0) + 1
             mu.reg_write(X[0], HP + HEAP - 0x10000); mu.reg_write(X[1], 512); mu.reg_write(UC_ARM64_REG_X30, B + sym['appletMainLoop']); mu.reg_write(UC_ARM64_REG_PC, B + sym[SOUND]); return 'pc'
         mu.reg_write(UC_ARM64_REG_X30, state.pop('back'))
-    state['frames'] += 1; f = state['frames']; 
+    state['frames'] += 1; f = state['frames']
+    if KEYS: lookkeys(f - 1)
     if f <= 3 or f % 10 == 0: log('frame', f)
     if f == 2 and os.environ.get('CRASH'): # what the console does when the program touches a bad address
         d = SH + 0x50000; mu.mem_write(d, bytes(0x400)); w32(d, 0x101); [w64(d + 16 + 8 * i, x(i)) for i in range(29)]; o = 16 + 29 * 8; sp = mu.reg_read(UC_ARM64_REG_SP); lr = mu.reg_read(UC_ARM64_REG_X30)
         for v in (0xabc, lr, sp, B + 0x1234): w64(d + o, v); o += 8
         w32(d + o + 8 + 512 + 12, 0x92000046); w64(d + o + 8 + 512 + 16, 0xdead0000); mu.reg_write(UC_ARM64_REG_SP, B + sym['__nx_exception_stack'] + 0x8000); mu.reg_write(X[0], d); mu.reg_write(UC_ARM64_REG_X30, RET); mu.reg_write(UC_ARM64_REG_PC, B + sym['__libnx_exception_handler']); return 'pc'
     return int(f <= frames)
-PADS_ = []
+PADS_ = []; KEYS = os.environ.get('KEYS'); KSTYLE = [2, 4, 1, 8, 16]; kseen = [set() for _ in KSTYLE]; kbad = 0 # handheld, pair, Pro, one left, one right
+KTWO = [0, 1, 2, 3, 6, 7, 8, 9, 13, 14, 15, 12, 4, 5]; KONE = [[24, 25, 14, 15, 12, 13, 4, 6, 8], [26, 27, 3, 2, 0, 1, 5, 7, 9]] # libnx bits in the order of Pad::hold
+def pressed(i, f): return f - 4 if 4 <= f < 32 and f - 4 not in (10, 11) and not 16 <= f - 4 < 24 else -1 # not + and -, which end or pause a game, nor the sticks
+def colours(): # what the console keeps in the shared memory of the controllers: Pro grey, left 11FF00, right 2233AA
+    for q in range(10): e = SH + 0x9A00 + 0x5000 * q; mu.mem_write(e + 8, struct.pack('<III', 0, 0x030201, 0)); mu.mem_write(e + 20, struct.pack('<IIIII', 0, 0x00FF11, 0, 0xAA3322, 0))
+def lookkeys(f):
+    global kbad
+    if f == 0: colours()
+    if not 4 <= f <= 35: return
+    if 'pads' not in sym or PADSIZE % 9: sys.exit('KEYS=1 needs the pads of the starter')
+    for i in range(5):
+        kind, hold, down, t0, t1 = struct.unpack('<iIIII', mu.mem_read(B + sym['pads'] + PADSIZE // 9 * i + 4, 20)); b = pressed(i, f); K = KTWO if i < 3 else KONE[i - 3]; want = 1 << K.index(b) if b in K else 0; kseen[i] |= {want} - {0}; tint = [0x11FF00, 0x2233AA] if i != 2 else [0x010203] * 2
+        if (kind, hold, down) != (i, want, want) or [t0, t1] != tint: kbad += 1; print('KEYS wrong: frame', f, 'controller', i, 'kind', kind, 'button', b, 'hold', bin(hold), 'expected', bin(want), 'colours', hex(t0), hex(t1))
+    if f == 35: print('KEYS', 'FAILED' if kbad else 'ok', '| buttons checked on each controller', [len(s) for s in kseen])
 @hook('padUpdate')
 def _(): # PRESS=4: that many controllers press A one after the other, then the first presses A again and all hold the stick, A and ZR
     p = x(0); k = int(PRESS or 0)
     if p not in PADS_: PADS_.append(p)
-    i = PADS_.index(p); f = state['frames']; on = i < max(k, 1); style = 1 if i else 2; b = 0
+    i = PADS_.index(p); f = state['frames']; on = i < (5 if KEYS else max(k, 1)); style = KSTYLE[i % 5] if KEYS else 1 if i else 2; b = 0
+    if KEYS and on: b = pressed(i, f); b = 1 << b if b >= 0 else 0; k = 0
     if k and on: b = (1 if (i and f == 3 + i) or (not i and f == 10) else 0) | (1 << 9 if f > 14 else 0)
     old = r64(p + PO); mu.mem_write(p + 4, struct.pack('<II', style if on else 0, 1 if on else 0)); mu.mem_write(p + 3, bytes([int(on and not i)])); w64(p + PO, b); w64(p + PO + 8, old); return 0
 PO = 16

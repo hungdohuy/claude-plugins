@@ -14,6 +14,7 @@ version took six rounds with the user before it ran, because each fault only sho
 | The compiler, when devkitPro's site is blocked | `scripts/get-toolchain.py` |
 | Run the real console program on a PC | `scripts/emulate.py`, `scripts/check-shaders.py` |
 | Installable `.nsp` from any `.nro` | `scripts/make-nsp.py` |
+| Buttons the player can change, with a drawing of their controller | `assets/controls/`, see `references/game-guide.md` |
 | Online play: WebSocket, JSON, encrypted connection | `assets/online/`, see `references/game-guide.md` |
 | Black screen, crash, error number, reading `log.txt` | `references/troubleshooting.md` |
 | Telling the user how to copy, start and install | `references/install.md` |
@@ -35,6 +36,7 @@ version took six rounds with the user before it ran, because each fault only sho
        HEAP=0xCC00000 APPLET=2 python3 scripts/emulate.py build/NAME.elf romfs 60            # opened from the album: little memory
        NSO=1 DOCK=1 PRESS=4 SHADERS=sh python3 scripts/emulate.py build/NAME.elf romfs 60    # installed, television, four players
        python3 scripts/check-shaders.py sh
+       KEYS=1 python3 scripts/emulate.py build/NAME.elf romfs 40                             # every button on five kinds of controller, after changes to poll()
 
    Good is `END exit`, `gl errors 0`, and no bad shader. This finds nearly every fault that cost a round with the user last time.
 6. **Hand over** the `.nro` first (quickest to try), then the `.nsp`. Raise `VERSION` for every build the user gets, since the log shows it and otherwise
@@ -59,7 +61,7 @@ copies of commercial ones, and a port needs the right to use the original's art 
 ## Being honest about what is checked
 
 A PC build, the emulator and hash checks do not prove that a game works on a console. Say plainly what ran where. Never seen on a real console so far: this
-starter as it is, and online play. The full game with the same start-up, memory, screen, sound and handheld code does run on one (see `references/install.md`).
+starter as it is, online play, and the page for changing buttons. The full game with the same start-up, memory, screen, sound and handheld code does run on one (see `references/install.md`).
 Speed, rumble, the sideways Joy-Con and television output still need the user's eyes.
 
 ## Keep this skill growing
